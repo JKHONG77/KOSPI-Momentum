@@ -265,9 +265,19 @@ def main():
         return out
 
     ranked = cum.sort_values(ascending=False)
+    # 현재 시점 10분위별 종목 (시가총액 큰 순)
+    pr = cum.rank(pct=True, method="first")
+    cur_dec = np.clip(np.ceil(pr * 10).astype(int) - 1, 0, 9)
+    cur_deciles = []
+    for d in range(10):
+        members = cur_dec[cur_dec == d].index
+        mc = lastrow.reindex(members)["mktcap"].fillna(0).sort_values(ascending=False)
+        cur_deciles.append({"n": int(len(members)), "lo": float(cum[members].min()) if len(members) else None,
+                            "hi": float(cum[members].max()) if len(members) else None, "rows": rows(mc.index)})
     current = {"window_start": first_day, "window_end": last_day, "n_universe": int(len(cum)),
                "top": rows(ranked.index[:TOP_N]), "bottom": rows(ranked.index[::-1][:TOP_N]),
-               "decile_cut_top": float(ranked.quantile(0.9)), "decile_cut_bottom": float(ranked.quantile(0.1))}
+               "decile_cut_top": float(ranked.quantile(0.9)), "decile_cut_bottom": float(ranked.quantile(0.1)),
+               "deciles": cur_deciles}
 
     # ---------- 업종 ----------
     sectors = []
@@ -292,6 +302,198 @@ def main():
             sectors.append({"name": n, "retJ": float(rJ[n]), "r1": r1.get(n), "r3": r3.get(n),
                             "r6": r6_.get(n), "r12": r12.get(n)})
 
+    # ================= 전략 비교 (고정 파라미터, 조합 탐색 없음) =================
+    print("전략 비교 계산 중…")
+    cols = ret.columns
+    stk_m = stk[stk["ym"].isin(months)]
+    mcap = stk_m.groupby(["ym", "code"])["mktcap"].last().unstack().reindex(index=months, columns=cols).values
+    stk["r"] = stk["fluc"] / 100
+    stk["r2"] = stk["r"] ** 2
+    vs = stk[stk["ym"].isin(months)].groupby(["ym", "code"]).agg(n=("r", "size"), s1=("r", "sum"), s2=("r2", "sum"))
+    vn = vs["n"].unstack().reindex(index=months, columns=cols).fillna(0).values
+    v1 = vs["s1"].unstack().reindex(index=months, columns=cols).fillna(0).values
+    v2 = vs["s2"].unstack().reindex(index=months, columns=cols).fillna(0).values
+    stk.sort_values(["code", "date"], inplace=True)
+    stk["aidx"] = stk.groupby("code")["g"].cumprod()
+    am = stk[stk["ym"].isin(months)].groupby(["ym", "code"])["aidx"]
+    amax = am.max().unstack().reindex(index=months, columns=cols).values
+    alast = am.last().unstack().reindex(index=months, columns=cols).values
+
+    def roll_sum(A, w):
+        out = np.full_like(A, np.nan, dtype=float)
+        c = np.cumsum(np.nan_to_num(A, nan=0.0), axis=0)
+        cnt = np.cumsum(~np.isnan(A), axis=0)
+        for t in range(w - 1, T):
+            s = c[t] - (c[t - w] if t >= w else 0)
+            k = cnt[t] - (cnt[t - w] if t >= w else 0)
+            v = s.copy()
+            v[k < w] = np.nan
+            out[t] = v
+        return out
+
+    def roll_max(A, w):
+        out = np.full_like(A, np.nan, dtype=float)
+        for t in range(w - 1, T):
+            win = A[t - w + 1:t + 1]
+            ok = ~np.isnan(win).any(axis=0)
+            v = np.nanmax(np.where(np.isnan(win), -np.inf, win), axis=0)
+            v[~ok] = np.nan
+            out[t] = v
+        return out
+
+    def deciles_sig(sig, mask=None):
+        dec = np.full((T, N), -1, dtype=int)
+        for t in range(T):
+            v = sig[t].copy()
+            if mask is not None:
+                v[~mask[t]] = np.nan
+            ok = ~np.isnan(v)
+            if ok.sum() < 50:
+                continue
+            rk = pd.Series(v[ok]).rank(pct=True, method="first").values
+            dec[t, ok] = np.clip(np.ceil(rk * 10).astype(int) - 1, 0, 9)
+        return dec
+
+    sig_rev1 = logR.copy()
+    sig_rev36 = roll_sum(logR, 36)
+    n12, s112, s212 = roll_sum(np.where(vn > 0, vn, np.nan), 12), roll_sum(np.where(vn > 0, v1, np.nan), 12), roll_sum(np.where(vn > 0, v2, np.nan), 12)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        sig_vol = np.sqrt((s212 - s112 ** 2 / n12) / (n12 - 1))
+    sig_vol[~(n12 >= 150)] = np.nan
+    sig_vol[np.isnan(R)] = np.nan
+    with np.errstate(invalid="ignore", divide="ignore"):
+        sig_hi = alast / roll_max(amax, 12)
+    sig_hi[np.isnan(R)] = np.nan
+    sig_mom121 = np.full((T, N), np.nan)
+    for t in range(12, T):
+        win = logR[t - 11:t]
+        ok = ~np.isnan(win).any(axis=0) & ~np.isnan(R[t])
+        v = win.sum(axis=0)
+        v[~ok] = np.nan
+        sig_mom121[t] = v
+    big = np.zeros((T, N), dtype=bool)
+    for t in range(T):
+        v = mcap[t].copy()
+        v[np.isnan(sig_mom121[t])] = np.nan
+        ok = ~np.isnan(v)
+        if ok.sum() > 0:
+            order = np.argsort(-np.where(ok, v, -np.inf))[:min(200, ok.sum())]
+            big[t, order] = True
+
+    km_all = kospi_m.reindex(months).values if len(kospi_m) else np.full(T, np.nan)
+    with np.errstate(invalid="ignore"):
+        ew_all = np.nanmean(R, axis=1)            # 전 종목 동일가중 월수익률 (공정한 기준선)
+
+    def pack(series_long, series_short, start):
+        spread = series_long - series_short
+        res = {}
+        for key, arr in (("spread", spread), ("long", series_long), ("short", series_short),
+                         ("excess", series_long - km_all), ("excess_ew", series_long - ew_all),
+                         ("short_excess_ew", series_short - ew_all), ("kospi", km_all), ("ew", ew_all)):
+            res[key] = {"all": stats(arr[start:]), "train": stats(arr[start:split_idx]) if split_idx > start else None,
+                        "test": stats(arr[max(start, split_idx):])}
+        res["series"] = {"months": months[start:], "long": series_long[start:].tolist(),
+                         "short": series_short[start:].tolist(), "kospi": km_all[start:].tolist(),
+                         "ew": ew_all[start:].tolist()}
+        return res
+
+    SPECS = [
+        ("rev1", "단기 반전", sig_rev1, None, 1, "low",
+         "지난 1개월 가장 많이 떨어진 10%를 사고, 가장 많이 오른 10%를 판다. 1개월 보유.",
+         "아주 짧은 기간에는 과잉반응이 되돌려지는 경향이 있다는 아이디어입니다."),
+        ("rev36", "장기 반전", sig_rev36, None, 12, "low",
+         "지난 3년 가장 많이 떨어진 10%를 사고, 가장 많이 오른 10%를 판다. 12개월 보유.",
+         "투자자가 장기적으로 과잉반응해 패자가 저평가된다는 아이디어입니다(De Bondt & Thaler 1985)."),
+        ("lowvol", "저변동성", sig_vol, None, 1, "low",
+         "지난 12개월 일별 주가 변동이 가장 작은 10%를 사고, 가장 큰 10%를 판다. 1개월 보유.",
+         "덜 흔들리는 주식이 위험 대비 더 좋은 성과를 냈다는 여러 나라의 연구가 근거입니다."),
+        ("high52", "52주 신고가", sig_hi, None, 6, "high",
+         "주가가 52주 최고가에 가장 가까운 10%를 사고, 가장 먼 10%를 판다. 6개월 보유.",
+         "투자자가 52주 고점을 기준점으로 삼아 좋은 소식에 늦게 반응한다는 아이디어입니다(George & Hwang 2004)."),
+        ("bigmom", "대형주 모멘텀", sig_mom121, big, 1, "high",
+         "시가총액 상위 200종목 안에서, 지난 12개월(최근 1개월 제외) 수익률 상위 10%를 사고 하위 10%를 판다. 1개월 보유.",
+         "소형 테마주의 급등락을 빼고, 학계·업계 표준 방식(12-1 모멘텀)으로 다시 보는 것입니다."),
+    ]
+    strategies = []
+    st_dec = {}
+    for sid, name, sig, mask, Kh, side, rule, why in SPECS:
+        dec = deciles_sig(sig, mask)
+        st_dec[sid] = dec
+        Ds = cohort(dec, 0, Kh)
+        Ss = strategy(Ds, Kh)
+        valid = [i for i in range(T) if not np.isnan(Ss[i]).any()]
+        if not valid:
+            continue
+        start = valid[0]
+        lo_, hi_ = (0, 9) if side == "low" else (9, 0)
+        res = pack(Ss[:, lo_], Ss[:, hi_], start)
+        res.update({"id": sid, "name": name, "rule": rule, "why": why, "hold": Kh,
+                    "deciles": [float(np.nanmean(Ss[start:, d])) for d in range(10)], "side": side})
+        strategies.append(res)
+        print(f"  {name}: 롱숏 월 {res['spread']['all']['mean']:.4%}, t={res['spread']['all']['t']:.2f}")
+
+    # 기준: 원논문 모멘텀(선택 조합)
+    base_long = np.full(T, np.nan); base_short = np.full(T, np.nan)
+    base_long[first:] = S[first:, 9]; base_short[first:] = S[first:, 0]
+    base = pack(base_long, base_short, first)
+    base.update({"id": "jt", "name": f"원논문 모멘텀 (J={J}, K={K})",
+                 "rule": f"지난 {J}개월 수익률 상위 10%를 사고 하위 10%를 판다. {K}개월 보유{' (1주 건너뛰기)' if skip else ''}.",
+                 "why": "이 대시보드의 출발점인 Jegadeesh & Titman(1993) 방식입니다. 32개 조합 중 학습 구간 1위를 쓴 것이라 다른 전략보다 유리한 조건입니다.",
+                 "hold": K, "side": "high", "deciles": dec_means})
+    strategies.insert(0, base)
+    # 10분위별 동일가중 대비 초과수익 (우연인지 판단용)
+    dec_stats = [stats(S[first:, d] - ew_all[first:]) for d in range(10)]
+
+    # ---------- 전략별 현재 종목 (일별 데이터) ----------
+    print("전략별 현재 종목 계산 중…")
+    W = stk.pivot(index="date", columns="code", values="r").sort_index()
+    di = list(W.index)
+    lastrow2 = stk[stk["date"] == latest].set_index("code")
+    alive = set(lastrow2.index)
+    LW = np.log1p(W)
+
+    def window_ret(d_from, d_to):
+        sub = LW.loc[(LW.index > d_from) & (LW.index <= d_to)]
+        if sub.empty:
+            return pd.Series(dtype=float)
+        first_d = sub.index[0]
+        present = sub.loc[first_d].notna()
+        r = np.expm1(sub.sum(axis=0, min_count=1))
+        return r[present & r.notna()]
+
+    def dago(m):
+        return (pd.Timestamp(latest_d) - pd.DateOffset(months=m)).strftime("%Y%m%d")
+
+    def pick_rows(series, asc, label, fmt):
+        s = series[series.index.isin(alive)].dropna().sort_values(ascending=asc)
+        out = []
+        for c in s.index[:TOP_N]:
+            lr = lastrow2.loc[c]
+            out.append({"code": c, "name": lr["name"], "val": float(s[c]), "r1m": float(r1m.get(c, np.nan)),
+                        "close": float(lr["close"]) if pd.notna(lr["close"]) else None,
+                        "mktcap": float(lr["mktcap"]) if pd.notna(lr["mktcap"]) else None})
+        return {"label": label, "fmt": fmt, "rows": out, "n": int(len(s))}
+
+    picks = {}
+    picks["jt"] = {"label": f"{J}개월 수익률", "fmt": "pct", "n": current["n_universe"],
+                   "rows": [{**r, "val": r["ret"]} for r in current["top"]]}
+    picks["rev1"] = pick_rows(window_ret(dago(1), latest), True, "1개월 수익률", "pct")
+    picks["rev36"] = pick_rows(window_ret(dago(36), latest), True, "3년 수익률", "pct")
+    last252 = W.iloc[-252:]
+    cnt = last252.notna().sum()
+    vol = last252.std(ddof=1) * math.sqrt(252)
+    picks["lowvol"] = pick_rows(vol[(cnt >= 200)], True, "연 변동성", "pct0")
+    aidx_w = np.exp(LW.iloc[-252:].fillna(0).cumsum())
+    aidx_w = aidx_w.where(last252.notna().cumsum() > 0)
+    hi_ratio = (aidx_w.iloc[-1] / aidx_w.max()) - 1
+    picks["high52"] = pick_rows(hi_ratio[(cnt >= 200)], False, "52주 고점 대비", "pct")
+    mom121 = window_ret(dago(12), dago(1))
+    caps = lastrow2["mktcap"].dropna().sort_values(ascending=False)
+    top200 = set(caps.index[:200])
+    picks["bigmom"] = pick_rows(mom121[mom121.index.isin(top200)], False, "12-1개월 수익률", "pct")
+    for s_ in strategies:
+        s_["picks"] = picks.get(s_["id"])
+
     out = {
         "generated_at": (dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).replace(tzinfo=None)).strftime("%Y-%m-%d %H:%M KST"),
         "data_start": dates[0], "data_end": latest, "n_trading_days": len(dates),
@@ -302,6 +504,7 @@ def main():
         "event": {"mean": ev_mean.tolist(), "t": ev_t},
         "current": current, "sectors": sectors,
         "paper": {"spread_6_6": 0.0095, "best": "12/3 (1주 건너뛰기) 월 1.49%"},
+        "strategies": strategies, "decile_stats": dec_stats,
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(clean(out), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
