@@ -104,6 +104,20 @@ def main():
 
     stk = universe(stk)
     stk = stk.dropna(subset=["fluc"])
+    # 상한가(2015.6.15 이전 +15%, 이후 +30%)를 넘는 상승은 정상 거래로 생길 수 없음
+    # -> 신규상장·재상장 첫날, 기준가 재설정, 정리매매 급등, 데이터 오류. 수익률 계산에서 제외(0%로 처리)
+    # (하한 초과 하락은 대부분 상장폐지 정리매매의 실제 손실이라 그대로 둠)
+    limit = np.where(stk["date"] < "20150615", 15.5, 30.5)
+    bad = stk["fluc"] > limit
+    first_day = stk.groupby("code")["date"].transform("min")
+    bad |= (first_day == stk["date"]) & (stk["date"] > dates[0])     # 상장 첫날
+    if bad.any():
+        ex = stk[bad].reindex(stk[bad]["fluc"].abs().sort_values(ascending=False).index).head(15)
+        print(f"상한가 초과·상장 첫날 {int(bad.sum())}건 제외. 큰 순:")
+        for _, r in ex.iterrows():
+            print(f"   {r['date']} {r['code']} {r['name']} {r['fluc']:+.2f}%")
+    stk.loc[bad, "fluc"] = 0.0
+    n_excluded = int(bad.sum())
     stk["ym"] = stk["date"].str[:6]
     stk["g"] = 1 + stk["fluc"] / 100
 
@@ -200,6 +214,7 @@ def main():
         split_idx = int(T * 0.6)
     split_label = months[split_idx] if T else None
 
+    km_early = kospi_m.reindex(months).values if len(kospi_m) else np.full(T, np.nan)
     grid, cache = [], {}
     for J in JS:
         dec = deciles_for(J)
@@ -209,7 +224,16 @@ def main():
                 S = strategy(D, K)
                 spread = S[:, 9] - S[:, 0]
                 s_all, s_tr, s_te = stats(spread), stats(spread[:split_idx]), stats(spread[split_idx:])
-                grid.append({"J": J, "K": K, "skip": skip, "all": s_all, "train": s_tr, "test": s_te})
+                vrows = [i for i in range(T) if not np.isnan(S[i]).any()]
+                dm, dst = [], []
+                if vrows:
+                    f0 = vrows[0]
+                    for d in range(10):
+                        dm.append(float(np.nanmean(S[f0:, d])))
+                        st_ = stats(S[f0:, d] - km_early[f0:])
+                        dst.append({"mean": st_["mean"], "t": st_["t"]} if st_ else None)
+                grid.append({"J": J, "K": K, "skip": skip, "all": s_all, "train": s_tr, "test": s_te,
+                             "deciles": dm, "dec_vs_kospi": dst})
                 cache[(J, K, skip)] = S
         cache[("dec", J)] = dec
         print(f"  J={J} 완료")
@@ -278,6 +302,28 @@ def main():
                "top": rows(ranked.index[:TOP_N]), "bottom": rows(ranked.index[::-1][:TOP_N]),
                "decile_cut_top": float(ranked.quantile(0.9)), "decile_cut_bottom": float(ranked.quantile(0.1)),
                "deciles": cur_deciles}
+
+    # 모든 J x 보유방식의 현재 순위 (10분위 화면에서 조합을 바꿔 볼 때 사용)
+    cur_rank, info_codes = {}, set()
+    for Jx in JS:
+        sx_ = (pd.Timestamp(latest_d) - pd.DateOffset(months=Jx)).strftime("%Y%m%d")
+        wd = [d for d in dates if d > sx_]
+        for skx in (0, 1):
+            ed = wd[:-5] if skx and len(wd) > 5 else wd
+            pf = set(stk.loc[stk["date"] == ed[0], "code"])
+            cx = stk[stk["date"].isin(ed)].groupby("code")["g"].prod() - 1
+            cx = cx[cx.index.isin(pf & present_last)]
+            prx = cx.rank(pct=True, method="first")
+            dx = np.clip(np.ceil(prx * 10).astype(int) - 1, 0, 9)
+            cur_rank[f"{Jx}_{skx}"] = {"start": ed[0], "end": ed[-1],
+                                       "rows": [[c, round(float(cx[c]), 5), int(dx[c])] for c in cx.index]}
+            info_codes |= set(cx.index)
+    stock_info = {}
+    for c in info_codes:
+        if c in lastrow.index:
+            lr = lastrow.loc[c]
+            stock_info[c] = [lr["name"], None if pd.isna(r1m.get(c, np.nan)) else round(float(r1m[c]), 5),
+                             None if pd.isna(lr["mktcap"]) else float(lr["mktcap"])]
 
     # ---------- 업종 ----------
     sectors = []
@@ -388,7 +434,8 @@ def main():
         spread = series_long - series_short
         res = {}
         for key, arr in (("spread", spread), ("long", series_long), ("short", series_short),
-                         ("excess", series_long - km_all), ("excess_ew", series_long - ew_all),
+                         ("excess", series_long - km_all), ("short_excess", series_short - km_all),
+                         ("excess_ew", series_long - ew_all),
                          ("short_excess_ew", series_short - ew_all), ("kospi", km_all), ("ew", ew_all)):
             res[key] = {"all": stats(arr[start:]), "train": stats(arr[start:split_idx]) if split_idx > start else None,
                         "test": stats(arr[max(start, split_idx):])}
@@ -442,7 +489,7 @@ def main():
                  "hold": K, "side": "high", "deciles": dec_means})
     strategies.insert(0, base)
     # 10분위별 동일가중 대비 초과수익 (우연인지 판단용)
-    dec_stats = [stats(S[first:, d] - ew_all[first:]) for d in range(10)]
+    dec_stats = [stats(S[first:, d] - km_all[first:]) for d in range(10)]
 
     # ---------- 전략별 현재 종목 (일별 데이터) ----------
     print("전략별 현재 종목 계산 중…")
@@ -504,7 +551,8 @@ def main():
         "event": {"mean": ev_mean.tolist(), "t": ev_t},
         "current": current, "sectors": sectors,
         "paper": {"spread_6_6": 0.0095, "best": "12/3 (1주 건너뛰기) 월 1.49%"},
-        "strategies": strategies, "decile_stats": dec_stats,
+        "strategies": strategies, "decile_stats": dec_stats, "n_excluded_days": n_excluded,
+        "cur_rank": cur_rank, "stock_info": stock_info,
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(clean(out), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
