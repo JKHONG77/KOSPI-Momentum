@@ -32,6 +32,14 @@ SPLIT_YEAR_END = 2019          # 학습: ~2019년, 검증: 2020년~
 EVENT_H = 36
 TOP_N = 10
 
+# 직접 구성 테마 (코스피 상장 종목명. 이름이 바뀐 종목은 예전 이름도 함께 적음)
+# 종목을 더하거나 빼려면 이 목록만 고치면 됩니다.
+THEMES = {
+    "화장품": ["아모레퍼시픽", "아모레퍼시픽홀딩스", "아모레G", "아모레퍼시픽그룹", "LG생활건강", "에이피알",
+             "한국콜마", "콜마홀딩스", "한국콜마홀딩스", "코스맥스", "코스맥스비티아이", "에이블씨엔씨",
+             "토니모리", "잇츠한불", "한국화장품", "한국화장품제조", "애경산업", "달바글로벌"],
+}
+
 NON_SECTOR = ["코스피", "KOSPI", "대형주", "중형주", "소형주", "200", "100", "50", "배당", "커버드",
               "레버리지", "인버스", "선물", "변동성", "TR", "리더스", "밸류업", "지배구조", "동일가중",
               "섹터", "ESG", "우선주"]
@@ -326,10 +334,31 @@ def main():
                              None if pd.isna(lr["mktcap"]) else float(lr["mktcap"])]
 
     # ---------- 업종 ----------
-    sectors = []
+    sectors, themes_out = [], []
     if not idx.empty:
         ix = idx.dropna(subset=["fluc"]).copy()
         ix["name"] = ix["name"].str.strip()
+        # 직접 구성 테마: 구성 종목의 일별 등락률 단순평균(매일 동일가중)
+        for tname, tnames in THEMES.items():
+            tcodes = set(stk.loc[stk["name"].isin(tnames), "code"])
+            if not tcodes:
+                continue
+            tday = stk[stk["code"].isin(tcodes)].groupby("date")["fluc"].mean()
+            label = f"{tname}(직접 구성)"
+            ix = pd.concat([ix, pd.DataFrame({"name": label, "fluc": tday.values, "close": np.nan,
+                                              "date": tday.index})], ignore_index=True)
+            mem = []
+            for c in tcodes:
+                if c not in lastrow.index:
+                    continue
+                lr = lastrow.loc[c]
+                rj = cum.get(c, np.nan)
+                mem.append({"code": c, "name": lr["name"], "retJ": None if pd.isna(rj) else float(rj),
+                            "r1m": None if pd.isna(r1m.get(c, np.nan)) else float(r1m[c]),
+                            "mktcap": None if pd.isna(lr["mktcap"]) else float(lr["mktcap"])})
+            mem.sort(key=lambda x: -(x["mktcap"] or 0))
+            themes_out.append({"name": label, "members": mem, "n_hist": len(tcodes)})
+            print(f"테마 {label}: 과거 포함 {len(tcodes)}종목, 현재 상장 {len(mem)}종목")
         names = [n for n in ix.loc[ix["date"] == latest, "name"].unique()
                  if not any(p in n for p in NON_SECTOR) and n != "제조"]
         ix = ix[ix["name"].isin(names)]
@@ -346,7 +375,7 @@ def main():
         r1, r3, r6_, r12 = per(1), per(3), per(6), per(12)
         for n in rJ.sort_values(ascending=False).index:
             sectors.append({"name": n, "retJ": float(rJ[n]), "r1": r1.get(n), "r3": r3.get(n),
-                            "r6": r6_.get(n), "r12": r12.get(n)})
+                            "r6": r6_.get(n), "r12": r12.get(n), "custom": n.endswith("(직접 구성)")})
 
     # ================= 전략 비교 (고정 파라미터, 조합 탐색 없음) =================
     print("전략 비교 계산 중…")
@@ -552,7 +581,7 @@ def main():
         "current": current, "sectors": sectors,
         "paper": {"spread_6_6": 0.0095, "best": "12/3 (1주 건너뛰기) 월 1.49%"},
         "strategies": strategies, "decile_stats": dec_stats, "n_excluded_days": n_excluded,
-        "cur_rank": cur_rank, "stock_info": stock_info,
+        "cur_rank": cur_rank, "stock_info": stock_info, "themes": themes_out,
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(clean(out), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
