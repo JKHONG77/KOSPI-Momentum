@@ -149,7 +149,7 @@ svg text{fill:var(--text2);font-size:11px;font-family:inherit}
   <section class="card row" style="display:block">
     <div class="eyebrow">전략 비교</div>
     <h2>다른 전략들은 코스피에서 통했나</h2>
-    <p class="sub">원논문 모멘텀과 근거 있는 전략 5개를 같은 기준으로 비교했습니다. 각 전략의 기간·보유 설정은 처음부터 고정했고, 성적을 보고 고르지 않았습니다. 줄을 누르면 아래 차트와 종목이 그 전략으로 바뀝니다.</p>
+    <p class="sub">원논문 모멘텀과 근거 있는 전략 5개를 코스피 지수와 같은 기준으로 비교했습니다. 각 전략의 기간·보유 설정은 처음부터 고정했고, 성적을 보고 고르지 않았습니다. 줄을 누르면 아래 차트와 종목이 그 전략으로 바뀝니다.</p>
     <ul class="points" id="cmp-points" style="margin-bottom:14px"></ul>
     <div class="scroll" style="max-height:none"><table class="cmp" id="cmp"></table></div>
     <div class="row c21" style="margin-top:16px">
@@ -233,14 +233,17 @@ svg text{fill:var(--text2);font-size:11px;font-family:inherit}
   <!-- 6. 10분위, 이벤트 -->
   <div class="row c2">
     <section class="card">
-      <div class="eyebrow">백테스트 · 선택된 조합</div>
+      <div class="eyebrow">백테스트 · 원논문 Table II 방식</div>
       <h2>10분위별 월평균 수익률</h2>
       <p class="sub" id="dec-sub"></p>
+      <div>
+        <div class="tabs" id="dec-J"></div><div class="tabs" id="dec-K"></div><div class="tabs" id="dec-S"></div>
+      </div>
       <div id="ch-dec"></div>
       <div class="explain" id="dec-explain"></div>
       <h2 style="font-size:15px;margin-top:16px">지금 각 구간에 있는 종목</h2>
       <p class="sub" id="decm-sub"></p>
-      <div class="tabs" id="tab-dec"></div>
+      <div class="tabs" id="tab-dec"></div><div class="tabs" id="dec-sort"><button data-v="cap">시가총액순</button><button data-v="ret">수익률순</button></div>
       <table id="tbl-decm"></table>
       <p class="sub" style="margin-top:8px"><a href="#" id="decm-more" style="color:var(--text2)"></a></p>
     </section>
@@ -443,7 +446,7 @@ function maxDD(arr){ let peak=arr[0], pi=0, best={dd:0,from:0,to:0}; arr.forEach
 
 
 let curStrat=null;
-const verdictOf = st => { const e=st.excess_ew&&st.excess_ew.test, a=st.excess_ew&&st.excess_ew.all;
+const verdictOf = st => { const e=st.excess&&st.excess.test, a=st.excess&&st.excess.all;
   if(e && e.t!=null && e.t>=2 && a && a.mean>0) return ['효과 있음',css('--green')];
   if(e && e.mean>0 && a && a.mean>0) return ['약함','#d89614'];
   return ['없음',css('--gray')]; };
@@ -453,26 +456,25 @@ function renderStrategies(){
   const vb=st=>{ const [t,c]=verdictOf(st); return `<span class="vb"><span class="dot" style="background:${c}"></span>${t}</span>`; };
   const pc=(x,d=2)=>`<span class="${cls(x)}">${pct(x,d)}</span>`;
   let h=`<thead><tr><th class="l" colspan="2"></th><th class="grp" colspan="4" style="text-align:center">사는 쪽만 매수 (공매도 없이)</th><th class="grp" colspan="2" style="text-align:center">반대쪽만 매수</th><th class="grp" colspan="3" style="text-align:center">사고 팔기 (롱숏)</th><th class="grp"></th></tr>
-  <tr><th class="l">전략</th><th class="l">규칙</th><th class="grp">월평균</th><th>동일가중 대비<br>(전체)</th><th>동일가중 대비<br>(검증)</th><th>검증 t</th>
-  <th class="grp">월평균</th><th>동일가중 대비</th><th class="grp">월평균</th><th>t</th><th>검증</th><th class="grp">판정</th></tr></thead><tbody>`;
+  <tr><th class="l">전략</th><th class="l">규칙</th><th class="grp">월평균</th><th>코스피 대비<br>(전체)</th><th>코스피 대비<br>(검증)</th><th>검증 t</th>
+  <th class="grp">월평균</th><th>코스피 대비</th><th class="grp">월평균</th><th>t</th><th>검증</th><th class="grp">판정</th></tr></thead><tbody>`;
   L.forEach((st,i)=>{ h+=`<tr data-i="${i}" class="${st.id===curStrat?'on':''}"><td class="l"><b>${st.name}</b></td><td class="rule">${st.rule}</td>
-    <td class="grp">${pc(st.long.all.mean)}</td><td>${pc(st.excess_ew.all.mean)}</td><td>${pc(st.excess_ew.test?.mean)}</td><td>${fx(st.excess_ew.test?.t)}</td>
-    <td class="grp">${pc(st.short.all.mean)}</td><td>${pc(st.short_excess_ew.all.mean)}</td>
+    <td class="grp">${pc(st.long.all.mean)}</td><td>${pc(st.excess.all.mean)}</td><td>${pc(st.excess.test?.mean)}</td><td>${fx(st.excess.test?.t)}</td>
+    <td class="grp">${pc(st.short.all.mean)}</td><td>${pc(st.short_excess.all.mean)}</td>
     <td class="grp">${pc(st.spread.all.mean)}</td><td>${fx(st.spread.all.t)}</td><td>${pc(st.spread.test?.mean)}</td><td class="grp">${vb(st)}</td></tr>`; });
   const b0=L[0];
-  h+=`<tr class="bench"><td class="l">전 종목 동일가중</td><td class="rule">대상 종목 전부를 같은 금액씩 산 경우. 위 전략들의 공정한 비교 기준입니다.</td><td class="grp">${pc(b0.ew.all.mean)}</td><td colspan="9"></td></tr>`;
   h+=`<tr class="bench"><td class="l">코스피 지수</td><td class="rule">시가총액 가중, 배당 제외.</td><td class="grp">${pc(b0.kospi.all.mean)}</td><td colspan="9"></td></tr></tbody>`;
   $('#cmp').innerHTML=h;
   $('#cmp').querySelectorAll('tr[data-i]').forEach(tr=>tr.onclick=()=>{ curStrat=L[+tr.dataset.i].id; renderStrategies(); });
 
   const good=L.filter(st=>verdictOf(st)[0]==='효과 있음'), weak=L.filter(st=>verdictOf(st)[0]==='약함');
-  const bestEx=[...L].sort((a,b)=>(b.excess_ew.test?.mean??-9)-(a.excess_ew.test?.mean??-9))[0];
+  const bestEx=[...L].sort((a,b)=>(b.excess.test?.mean??-9)-(a.excess.test?.mean??-9))[0];
   const jt=L.find(x=>x.id==='jt');
   const pts=[];
-  pts.push(good.length? `검증 구간(${P.test})에서 동일가중 대비 의미 있게(t≥2) 앞선 전략: <b>${good.map(x=>x.name).join(', ')}</b>.`
-    : `6개 전략 중 검증 구간(${P.test})에서 <b>동일가중 대비 의미 있게(t≥2) 앞선 전략은 없습니다.</b>${weak.length?` 플러스지만 우연과 구분이 어려운 전략: ${weak.map(x=>x.name).join(', ')}.`:''}`);
-  pts.push(`검증 구간 초과수익이 가장 컸던 전략은 <b>${bestEx.name}</b>(월 ${pct(bestEx.excess_ew.test?.mean,2)}, t=${fx(bestEx.excess_ew.test?.t)})입니다.`);
-  if(jt) pts.push(`원논문 모멘텀에서 <b>승자만 매수</b>는 월 ${pct(jt.long.all.mean,2)}, <b>패자만 매수</b>는 월 ${pct(jt.short.all.mean,2)}, 전 종목 동일가중은 월 ${pct(jt.ew.all.mean,2)}였습니다. 승자만 매수가 좋아 보여도 동일가중과 비교해야 “승자라서” 좋은 것인지 알 수 있습니다.`);
+  pts.push(good.length? `검증 구간(${P.test})에서 코스피 대비 의미 있게(t≥2) 앞선 전략: <b>${good.map(x=>x.name).join(', ')}</b>.`
+    : `${L.length}개 전략 중 검증 구간(${P.test})에서 <b>코스피 대비 의미 있게(t≥2) 앞선 전략은 없습니다.</b>${weak.length?` 플러스지만 우연과 구분이 어려운 전략: ${weak.map(x=>x.name).join(', ')}.`:''}`);
+  pts.push(`검증 구간에 코스피 대비 초과수익이 가장 컸던 전략은 <b>${bestEx.name}</b>(월 ${pct(bestEx.excess.test?.mean,2)}, t=${fx(bestEx.excess.test?.t)})입니다.`);
+  if(jt) pts.push(`원논문 모멘텀에서 <b>승자만 매수</b>는 월 ${pct(jt.long.all.mean,2)}, <b>패자만 매수</b>는 월 ${pct(jt.short.all.mean,2)}, 코스피 지수는 월 ${pct(jt.kospi.all.mean,2)}였습니다.`);
   $('#cmp-points').innerHTML=pts.map(p=>`<li>${p}</li>`).join('');
 
   const st=L.find(x=>x.id===curStrat)||L[0]; curStrat=st.id;
@@ -481,8 +483,7 @@ function renderStrategies(){
   $('#cmp-title').textContent=st.name;
   $('#cmp-rule').innerHTML=`${st.rule} ${st.why}`;
   const S2=st.series, cum=a=>{ let w=1; return [1].concat(a.map(v=>{ w*=1+(v==null||!isFinite(v)?0:v); return w; })); };
-  const ser=[{name:buyName[0],color:css('--red'),values:cum(S2.long)},{name:buyName[1],color:css('--blue'),values:cum(S2.short)},
-             {name:'전 종목 동일가중',color:css('--green'),values:cum(S2.ew)}];
+  const ser=[{name:buyName[0],color:css('--red'),values:cum(S2.long)},{name:buyName[1],color:css('--blue'),values:cum(S2.short)}];
   if(S2.kospi.some(v=>v!=null)) ser.push({name:'코스피 지수',color:css('--gray'),values:cum(S2.kospi)});
   $('#cmp-legend').innerHTML=ser.map(x=>`<span><i style="background:${x.color}"></i>${x.name}</span>`).join('')+`<span><i style="background:${css('--mid')};height:10px"></i>검증 구간</span>`;
   const lb=['0'].concat(S2.months);
@@ -490,8 +491,8 @@ function renderStrategies(){
     yFmt:(v,t)=>(v>=1?'+':'')+((v-1)*100).toFixed(t?1:0)+'%', xFmt:(l,i,full)=>i===0?'시작':full?ymLabel(l):l.slice(0,4),
     shadeFrom:Math.max(1,lb.indexOf(D.split_month)),shadeLabel:'검증 구간'});
   const fin=a=>a[a.length-1];
-  $('#cmp-explain').innerHTML=`<p>${ymLabel(S2.months[0])}부터 1원을 넣었다면 <b>${buyName[0]}</b> ${won(fin(ser[0].values))}, <b>${buyName[1]}</b> ${won(fin(ser[1].values))}, <b>전 종목 동일가중</b> ${won(fin(ser[2].values))}${ser[3]?`, <b>코스피 지수</b> ${won(fin(ser[3].values))}`:''}이 됐습니다.</p>
-    <p>빨간선(사는 쪽)이 녹색선(전 종목 동일가중)보다 꾸준히 위에 있어야 이 전략이 종목을 잘 고른 것입니다. 빨간선과 파란선의 차이가 표의 “사고 팔기(롱숏)”입니다. 사는 쪽만 매수 시 최대 낙폭은 ${pct(st.long.all.mdd,1)}입니다.</p>`;
+  $('#cmp-explain').innerHTML=`<p>${ymLabel(S2.months[0])}부터 1원을 넣었다면 <b>${buyName[0]}</b> ${won(fin(ser[0].values))}, <b>${buyName[1]}</b> ${won(fin(ser[1].values))}${ser[2]?`, <b>코스피 지수</b> ${won(fin(ser[2].values))}`:''}이 됐습니다.</p>
+    <p>빨간선(사는 쪽)이 회색선(코스피)보다 꾸준히 위에 있어야 지수보다 나은 전략입니다. 다만 전략은 종목마다 같은 금액을 넣는 방식이라 중소형주 비중이 크고, 코스피는 대형주 비중이 커서 그 차이도 섞여 있습니다. 빨간선과 파란선의 차이가 표의 “사고 팔기(롱숏)”입니다. 사는 쪽만 매수 시 최대 낙폭은 ${pct(st.long.all.mdd,1)}입니다.</p>`;
   const pk=st.picks;
   if(pk){ const f=v=>pk.fmt==='pct0'?Math.round(v*100)+'%':pct(v,1);
     $('#cmp-pick-sub').textContent=`최신 거래일 기준 · 대상 ${pk.n}종목 · 정렬: ${pk.label}`;
@@ -501,22 +502,43 @@ function renderStrategies(){
 }
 
 
-let curDec=null, decAll=false;
-function renderDecMembers(){
-  const CD=D.current.deciles; if(!CD) return;
-  const subs=['하위 10%','10~20%','20~30%','30~40%','40~50%','50~60%','60~70%','70~80%','80~90%','상위 10%'];
-  if(curDec==null){ curDec=D.deciles.indexOf(Math.max(...D.deciles)); }
-  $('#tab-dec').innerHTML=CD.map((_,i)=>`<button data-v="${i}" class="${i===curDec?'on':''}">P${i+1}</button>`).join('');
-  $('#tab-dec').querySelectorAll('button').forEach(b=>b.onclick=()=>{curDec=+b.dataset.v; decAll=false; renderDecMembers();});
-  const g=CD[curDec], ds=(D.decile_stats||[])[curDec];
-  $('#decm-sub').innerHTML=`P${curDec+1}(과거 ${D.best.J}개월 수익률 ${subs[curDec]}) 구간: 지금 ${g.n}종목, 수익률 ${pct(g.lo,1)} ~ ${pct(g.hi,1)}. 시가총액 큰 순입니다.`+
-    (ds?` 이 구간의 과거 성적은 전 종목 동일가중 대비 월 ${pct(ds.mean,2)}, t=${fx(ds.t)}${ds.t!=null&&Math.abs(ds.t)<2?' <b>(우연과 구분이 어려운 수준)</b>':''}.`:'');
-  const rows=decAll?g.rows:g.rows.slice(0,10);
-  let h=`<tr><th class="l">#</th><th class="l">종목</th><th>${D.best.J}개월 수익률</th><th>최근 1개월</th><th>시가총액</th></tr>`;
-  rows.forEach((r,i)=>{ h+=`<tr><td class="l">${i+1}</td><td class="l">${r.name}<span class="code">${r.code}</span></td><td class="${cls(r.ret)}">${pct(r.ret,1)}</td><td class="${cls(r.r1m)}">${pct(r.r1m,1)}</td><td>${fmtCap(r.mktcap)}</td></tr>`; });
+let dJ=6, dK=6, dS=0, curDec=null, decAll=false, decSort='cap';
+const DSUB=['하위 10%','10~20%','20~30%','30~40%','40~50%','50~60%','60~70%','70~80%','80~90%','상위 10%'];
+function renderDeciles(){
+  const mk=(id,vals,cur,lab,set)=>{ $(id).innerHTML=vals.map(v=>`<button data-v="${v}" class="${v===cur?'on':''}">${lab(v)}</button>`).join('');
+    $(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{ set(+b.dataset.v); curDec=null; decAll=false; renderDeciles(); }); };
+  mk('#dec-J',[3,6,9,12],dJ,v=>`J=${v}`,v=>dJ=v); mk('#dec-K',[3,6,9,12],dK,v=>`K=${v}`,v=>dK=v); mk('#dec-S',[0,1],dS,v=>skipName(v),v=>dS=v);
+  const g=D.grid.find(x=>x.J===dJ&&x.K===dK&&x.skip===dS);
+  const dv=(g&&g.deciles&&g.deciles.length)?g.deciles:D.deciles;
+  const isPaper=dJ===6&&dK===6, isSel=dJ===D.best.J&&dK===D.best.K&&dS===D.best.skip;
+  $('#dec-sub').innerHTML=`매달 과거 ${dJ}개월 수익률 순서로 종목을 10개 그룹으로 나누고, 그다음 ${dK}개월 동안의 월평균 수익률을 막대로 보여줍니다. 기본값 J=6, K=6은 원논문이 10분위 표에 쓴 조합입니다.${isPaper?' <b>(원논문과 같은 조합)</b>':''}${isSel?' <b>(위에서 선택된 조합)</b>':''}`;
+  barChart($('#ch-dec'),{labels:dv.map((_,i)=>'P'+(i+1)),values:dv,fmt:(v,t)=>pct(v,t?2:1),sublabels:DSUB});
+  let up=0; for(let i=1;i<dv.length;i++) if(dv[i]>dv[i-1]) up++;
+  const spread=dv[9]-dv[0], mid=(dv[3]+dv[4]+dv[5]+dv[6])/4, ext=(dv[0]+dv[9])/2;
+  $('#dec-explain').innerHTML=`<p><b>P1~P10</b>은 10분위(10개 그룹)입니다. 막대 아래 작은 글씨가 과거 ${dJ}개월 수익률 순위 구간(낮은 쪽부터)입니다. 예를 들어 P6은 50~60% 구간입니다.</p>
+    ${mid>ext?`<p>가운데 그룹(P4~P7) 평균은 월 ${pct(mid,2)}로 양 끝(P1·P10) 평균 월 ${pct(ext,2)}보다 높았습니다. 크게 오르거나 떨어진 극단적인 종목보다 중간 종목이 나았다는 뜻이지만, 그룹 간 차이가 작으면 우연일 수 있습니다.</p>`:''}
+    <p>모멘텀이 통한다면 막대가 <b>P1에서 P10으로 갈수록 계단처럼 높아져야</b> 합니다. 이 조합은 10개 중 ${up}개 구간에서만 다음 그룹이 더 높았고, P10과 P1의 차이는 월 ${pct(spread,2)}입니다${spread<0?'. <b>오히려 과거 패자(P1)가 승자(P10)보다 더 올랐습니다.</b>':'.'}</p>`;
+  if(curDec==null) curDec=dv.indexOf(Math.max(...dv));
+  renderDecMembers(g);
+}
+function renderDecMembers(g){
+  const CR=D.cur_rank&&D.cur_rank[`${dJ}_${dS}`], info=D.stock_info||{};
+  $('#tab-dec').innerHTML=DSUB.map((_,i)=>`<button data-v="${i}" class="${i===curDec?'on':''}">P${i+1}</button>`).join('');
+  $('#tab-dec').querySelectorAll('button').forEach(b=>b.onclick=()=>{curDec=+b.dataset.v; decAll=false; renderDecMembers(g);});
+  document.querySelectorAll('#dec-sort button').forEach(b=>{ b.classList.toggle('on',b.dataset.v===decSort); b.onclick=()=>{decSort=b.dataset.v; renderDecMembers(g);}; });
+  if(!CR){ $('#decm-sub').textContent='분석을 다시 실행하면 표시됩니다.'; $('#tbl-decm').innerHTML=''; return; }
+  let rows=CR.rows.filter(r=>r[2]===curDec).map(r=>{ const i=info[r[0]]||[r[0],null,null]; return {code:r[0],ret:r[1],name:i[0],r1m:i[1],mktcap:i[2]}; });
+  rows.sort(decSort==='cap'?(a,b)=>(b.mktcap||0)-(a.mktcap||0):(a,b)=>b.ret-a.ret);
+  const lo=Math.min(...rows.map(r=>r.ret)), hi=Math.max(...rows.map(r=>r.ret));
+  const ds=g&&g.dec_vs_kospi&&g.dec_vs_kospi[curDec];
+  $('#decm-sub').innerHTML=`P${curDec+1}(과거 ${dJ}개월 수익률 ${DSUB[curDec]}) · ${dLabel(CR.start)}~${dLabel(CR.end)} 기준 · 지금 ${rows.length}종목, 수익률 ${pct(lo,1)} ~ ${pct(hi,1)}.`+
+    (ds?` 이 구간의 과거 성적은 코스피 대비 월 ${pct(ds.mean,2)}, t=${fx(ds.t)}${ds.t!=null&&Math.abs(ds.t)<2?' <b>(우연과 구분이 어려운 수준)</b>':''}.`:'');
+  const show=decAll?rows:rows.slice(0,10);
+  let h=`<tr><th class="l">#</th><th class="l">종목</th><th>${dJ}개월 수익률</th><th>최근 1개월</th><th>시가총액</th></tr>`;
+  show.forEach((r,i)=>{ h+=`<tr><td class="l">${i+1}</td><td class="l">${r.name}<span class="code">${r.code}</span></td><td class="${cls(r.ret)}">${pct(r.ret,1)}</td><td class="${cls(r.r1m)}">${pct(r.r1m,1)}</td><td>${fmtCap(r.mktcap)}</td></tr>`; });
   $('#tbl-decm').innerHTML=h;
-  const more=$('#decm-more'); more.textContent = g.rows.length>10 ? (decAll?'10개만 보기':`전체 ${g.rows.length}종목 보기`) : '';
-  more.onclick=e=>{e.preventDefault(); decAll=!decAll; renderDecMembers();};
+  const more=$('#decm-more'); more.textContent = rows.length>10 ? (decAll?'10개만 보기':`전체 ${rows.length}종목 보기`) : '';
+  more.onclick=e=>{e.preventDefault(); decAll=!decAll; renderDecMembers(g);};
 }
 
 function render(){
@@ -608,16 +630,8 @@ function render(){
   heatSkip=b.skip; renderHeat(); renderFull();
 
   /* ---- 10분위 ---- */
-  $('#dec-sub').textContent=`매달 과거 ${J}개월 수익률 순서로 종목을 10개 그룹으로 나눴습니다. P1은 가장 많이 떨어진 10%, P10은 가장 많이 오른 10%이고, 막대는 그다음 ${K}개월 동안의 월평균 수익률입니다.`;
-  const dv=D.deciles; barChart($('#ch-dec'),{labels:dv.map((_,i)=>'P'+(i+1)),values:dv,fmt:(v,t)=>pct(v,t?2:1),
-    sublabels:['하위 10%','10~20%','20~30%','30~40%','40~50%','50~60%','60~70%','70~80%','80~90%','상위 10%']});
-  let up=0; for(let i=1;i<dv.length;i++) if(dv[i]>dv[i-1]) up++;
-  const spread=dv[9]-dv[0];
-  $('#dec-explain').innerHTML=`<p><b>P1~P10</b>은 10분위(10개 그룹)라는 뜻입니다. 예를 들어 P6은 과거 수익률 순위가 50~60% 사이인 중간 그룹, P7은 60~70% 그룹입니다.</p>
-    <p>막대 아래 작은 글씨는 과거 ${J}개월 수익률 순위 구간입니다(낮은 쪽부터). ${(()=>{ const mid=(dv[3]+dv[4]+dv[5]+dv[6])/4, ext=(dv[0]+dv[9])/2; return mid>ext?`가운데 그룹(P4~P7) 평균은 월 ${pct(mid,2)}로, 양 끝(P1·P10) 평균 월 ${pct(ext,2)}보다 높았습니다. <b>크게 오르거나 크게 떨어진 극단적인 종목보다 중간 종목이 나았다</b>는 뜻인데, 그룹 간 차이가 작으면 우연일 수 있습니다.`:''; })()}</p>
-    <p>모멘텀이 통한다면 막대가 <b>P1에서 P10으로 갈수록 계단처럼 높아져야</b> 합니다. 지금은 10개 중 ${up}개 구간에서만 다음 그룹이 더 높았고, P10과 P1의 차이는 월 ${pct(spread,2)}입니다${spread<0?'. <b>오히려 과거 패자(P1)가 승자(P10)보다 더 올랐습니다.</b>':'.'}</p>`;
+  renderDeciles();
 
-  renderDecMembers();
 
   /* ---- 이벤트 ---- */
   const ev=D.event.mean, evc=[]; ev.reduce((a,v)=>{ const n=a+(v||0); evc.push(n); return n; },0);
@@ -646,8 +660,8 @@ function render(){
     ['샤프지수','수익을 변동성(위험)으로 나눈 값으로, 같은 위험을 졌을 때 얼마나 벌었는지입니다. 월평균 ÷ 월 표준편차 × √12, 무위험이자율은 빼지 않았습니다.','0이면 위험만 지고 보상이 없는 것, 0.5 이상이면 괜찮은 편, 1 이상이면 우수한 편입니다.'],
     ['최대 낙폭','누적 수익이 가장 높았던 시점에서 가장 많이 떨어진 비율입니다.','−50%면 한때 고점 대비 반토막이 났다는 뜻입니다. 실제로 견딜 수 있는지 판단하는 숫자입니다.'],
     ['수익 난 달','전체 개월 중 수익이 플러스였던 달의 비율입니다.','50% 근처면 동전 던지기와 비슷합니다.'],
-    ['동일가중','종목마다 같은 금액을 넣는 방식입니다. 이 대시보드의 모든 전략 포트폴리오는 동일가중입니다.','소형주 비중이 커져서, 대형주 중심인 코스피 지수와 수익이 달라집니다. 그래서 “전 종목 동일가중”을 공정한 비교 기준으로 씁니다.'],
-    ['동일가중 대비 (초과수익)','전략 수익 − 전 종목 동일가중 수익입니다.','플러스면 아무거나 사는 것보다 이 전략으로 고른 게 나았다는 뜻입니다. 전략 비교의 핵심 숫자입니다.'],
+    ['동일가중','종목마다 같은 금액을 넣는 방식입니다. 이 대시보드의 모든 전략 포트폴리오는 동일가중입니다.','중소형주 비중이 커져서, 대형주 비중이 큰 코스피 지수와 수익이 달라질 수 있습니다.'],
+    ['코스피 대비 (초과수익)','전략 수익 − 코스피 지수 수익입니다.','플러스면 그냥 지수를 사는 것보다 이 전략이 나았다는 뜻입니다. 전략 비교의 핵심 숫자입니다.'],
     ['사는 쪽만 / 반대쪽만','전략이 사라고 하는 10%만 산 경우와, 팔라고 하는 10%만 산 경우입니다.','공매도 없이 개인이 할 수 있는 방식입니다. 두 선의 차이가 롱숏 수익입니다.'],
     ['10분위 (P1~P10)','종목을 과거 수익률 순서로 10개 그룹으로 나눈 것입니다. P1=하위 10%, P10=상위 10%.','P1에서 P10으로 갈수록 수익이 높아지면 모멘텀이 작동하는 것입니다.'],
   ];
@@ -659,6 +673,7 @@ function render(){
     `<b>대상 종목</b>: 유가증권시장(코스피) 보통주. 우선주(종목코드 끝자리가 0이 아닌 종목), 스팩, 리츠는 제외했습니다. ETF·ETN은 원래 포함되지 않습니다.`,
     `<b>생존편향 방지</b>: 상장폐지된 종목도 상장돼 있던 기간에는 포함했습니다. 살아남은 종목만 쓰면 결과가 실제보다 좋게 나옵니다.`,
     `<b>수익률 계산</b>: KRX 일별 등락률을 복리로 누적해 월수익률을 만들었습니다. 권리락·액면분할은 반영되지만 <b>배당은 포함되지 않습니다</b>. 코스피 지수도 배당 제외 지수입니다.`,
+    `<b>이상치 제외</b>: 상한가(2015년 6월 이전 +15%, 이후 +30%)를 넘는 하루 상승과 상장 첫날 수익은 정상적인 거래로 얻을 수 없는 값(신규·재상장 첫날, 기준가 재설정, 정리매매 급등, 데이터 오류)이라 0%로 처리했습니다${D.n_excluded_days!=null?` (총 ${D.n_excluded_days.toLocaleString()}건)`:''}. 하한을 넘는 하락은 대부분 상장폐지 정리매매의 실제 손실이라 그대로 반영했습니다.`,
     `<b>포트폴리오 구성</b>: 매달 말, 과거 J개월 수익률이 모두 있는 종목을 순위대로 10분위로 나누고, 각 분위를 동일가중(종목마다 같은 금액)으로 보유합니다. 보유 중 상장폐지된 종목은 남은 종목으로 평균합니다.`,
     `<b>겹치는 포트폴리오</b>: 원논문처럼 매달 새 포트폴리오를 시작하고 K개월 동안 유지하므로, 어느 달이든 K개의 포트폴리오가 동시에 운용됩니다. 그 달의 수익은 K개 포트폴리오 수익의 평균입니다.`,
     `<b>1주 건너뛰기</b>: 보유 첫 달의 첫 5거래일 수익을 빼고 계산합니다.`,
@@ -670,7 +685,7 @@ function render(){
     `<b>업종</b>: KRX 공식 코스피 업종지수 기준입니다. 화장품처럼 별도 업종지수가 없는 산업은 다른 업종에 포함돼 있습니다. 지수 이름이 바뀐 경우 과거와 연결되지 않을 수 있습니다.`,
     `<b>원논문과의 비교</b>: 원논문은 미국 NYSE·AMEX 1965~1989년, 배당 포함 수익률입니다. 시장·기간·데이터가 달라 숫자를 그대로 비교할 수는 없고, 패턴(지속 기간, 되돌림 등)을 참고용으로만 봐야 합니다.`,
     `<b>전략 비교</b>: 단기 반전(1개월/1개월), 장기 반전(36개월/12개월), 저변동성(12개월 일별 변동성/1개월), 52주 신고가(52주 고점 대비/6개월), 대형주 모멘텀(시가총액 상위 200종목, 12개월 중 최근 1개월 제외/1개월). 설정은 학계에서 쓰는 표준값으로 미리 고정했고, 성적을 보고 바꾸지 않았습니다. 원논문 모멘텀만 32개 중 학습 구간 1위를 골랐으므로 다른 전략보다 유리한 조건입니다.`,
-    `<b>판정 기준</b>: 사는 쪽만 매수했을 때 검증 구간의 동일가중 대비 초과수익이 플러스이고 t≥2면 “효과 있음”, 플러스지만 t&lt;2면 “약함”, 그 외는 “없음”입니다.`,
+    `<b>판정 기준</b>: 사는 쪽만 매수했을 때 검증 구간의 코스피 대비 초과수익이 플러스이고 t≥2면 “효과 있음”, 플러스지만 t&lt;2면 “약함”, 그 외는 “없음”입니다. 전략은 동일가중, 코스피는 시가총액가중이라 중소형주 효과가 섞여 있다는 점을 감안해야 합니다.`,
     `<b>투자 권유 아님</b>: 상위·하위 종목 목록은 과거 수익률로 기계적으로 뽑은 결과이며 특정 종목의 매수·매도를 권하지 않습니다.`,
     `<b>보안</b>: 결과 데이터는 비밀번호로 암호화(AES-256)되어 올라가며, KRX 원본 데이터는 저장소에 올리지 않습니다.`,
   ];
