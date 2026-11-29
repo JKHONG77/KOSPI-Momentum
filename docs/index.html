@@ -194,6 +194,7 @@ svg text{fill:var(--text2);font-size:11px;font-family:inherit}
       <table id="tbl-sector"></table>
     </div>
     <div class="explain" id="sec-explain"></div>
+    <div id="themes"></div>
   </section>
 
   <!-- 4. 누적 수익 -->
@@ -541,6 +542,16 @@ function renderDecMembers(g){
   more.onclick=e=>{e.preventDefault(); decAll=!decAll; renderDecMembers(g);};
 }
 
+
+function renderThemes(){
+  const TH=D.themes||[], J=D.best.J; if(!TH.length){ $('#themes').innerHTML=''; return; }
+  $('#themes').innerHTML=TH.map(t=>{
+    let h=`<h2 style="font-size:15px;margin-top:18px">${t.name} 구성 종목</h2><p class="sub">현재 상장 ${t.members.length}종목 · 과거 상장폐지·이름 변경 포함 ${t.n_hist}종목으로 계산 · 시가총액 큰 순 · 코스피 종목만 포함(코스닥 화장품주는 제외)</p>`;
+    h+=`<table><tr><th class="l">#</th><th class="l">종목</th><th>${J}개월 수익률</th><th>최근 1개월</th><th>시가총액</th></tr>`;
+    t.members.forEach((r,i)=>{ h+=`<tr><td class="l">${i+1}</td><td class="l">${r.name}<span class="code">${r.code}</span></td><td class="${cls(r.retJ)}">${pct(r.retJ,1)}</td><td class="${cls(r.r1m)}">${pct(r.r1m,1)}</td><td>${fmtCap(r.mktcap)}</td></tr>`; });
+    return h+'</table>'; }).join('');
+}
+
 function render(){
   const b=D.best, J=b.J, K=b.K, P=periods(), grid=D.grid;
   $('#asof').innerHTML=`데이터 <b>${dLabel(D.data_start)} ~ ${dLabel(D.data_end)}</b><br>업데이트 ${D.generated_at}`;
@@ -596,14 +607,15 @@ function render(){
   if(D.sectors.length){
     $('#sec-sub').textContent=`코스피 업종지수의 최근 ${J}개월 수익률 순위입니다. 종목 순위와 같은 기간이고, 표는 1·3·6·12개월 수익률입니다.`;
     let h=`<tr><th class="l">업종</th><th>${J}개월</th><th>1개월</th><th>3개월</th><th>6개월</th><th>12개월</th></tr>`;
-    D.sectors.forEach(s=>{ h+=`<tr><td class="l">${s.name}</td><td class="${cls(s.retJ)}">${pct(s.retJ,1)}</td>`+['r1','r3','r6','r12'].map(f=>`<td class="${cls(s[f])}">${pct(s[f],1)}</td>`).join('')+'</tr>'; });
+    D.sectors.forEach(s=>{ h+=`<tr${s.custom?' style="font-weight:600"':''}><td class="l">${s.name}</td><td class="${cls(s.retJ)}">${pct(s.retJ,1)}</td>`+['r1','r3','r6','r12'].map(f=>`<td class="${cls(s[f])}">${pct(s[f],1)}</td>`).join('')+'</tr>'; });
     const tbl=$('#tbl-sector'); tbl.innerHTML=h;
     const hostTop=tbl.getBoundingClientRect().top, rows=[...tbl.rows].slice(1);
     const tops=rows.map(r=>r.getBoundingClientRect().top-hostTop), rh=rows.length?rows[0].getBoundingClientRect().height:24;
     hbar($('#ch-sector'),D.sectors.map(s=>({name:s.name,v:s.retJ})),v=>pct(v,1),tops,rh,tbl.getBoundingClientRect().height);
     const nn=Math.min(3,Math.floor(D.sectors.length/2)), top3=D.sectors.slice(0,nn).map(s=>s.name).join(', '), bot3=D.sectors.slice(-nn).reverse().map(s=>s.name).join(', ');
     $('#sec-explain').innerHTML=`<p>최근 ${J}개월 가장 강했던 업종은 <b>${top3}</b>, 가장 약했던 업종은 <b>${bot3}</b>입니다.</p>
-      <p>업종은 KRX 공식 코스피 업종지수 기준입니다. 화장품처럼 공식 업종지수가 따로 없는 산업은 다른 업종(예: 화학)에 포함돼 있습니다.</p>`;
+      <p>업종은 KRX 공식 코스피 업종지수 기준입니다. <b>“(직접 구성)”</b>이 붙은 줄은 공식 업종지수가 없는 테마를 종목을 골라 직접 만든 것입니다(구성 종목의 하루 등락률 평균을 누적, 종목마다 같은 비중). 구성 종목은 아래 표에 있습니다.</p>`;
+    renderThemes();
   } else $('#sec-sub').textContent='업종지수 데이터가 없습니다. KOSPI 시리즈 일별시세정보 API 승인 여부를 확인하세요.';
 
   /* ---- 누적 수익 ---- */
