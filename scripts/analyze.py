@@ -240,11 +240,23 @@ def main():
                         dm.append(float(np.nanmean(S[f0:, d])))
                         st_ = stats(S[f0:, d] - km_early[f0:])
                         dst.append({"mean": st_["mean"], "t": st_["t"]} if st_ else None)
+                f0 = vrows[0] if vrows else T
                 grid.append({"J": J, "K": K, "skip": skip, "all": s_all, "train": s_tr, "test": s_te,
-                             "deciles": dm, "dec_vs_kospi": dst})
+                             "deciles": dm, "dec_vs_kospi": dst, "start": f0,
+                             "w": [None if np.isnan(x) else round(float(x), 5) for x in S[f0:, 9]],
+                             "l": [None if np.isnan(x) else round(float(x), 5) for x in S[f0:, 0]]})
                 cache[(J, K, skip)] = S
         cache[("dec", J)] = dec
         print(f"  J={J} 완료")
+
+    # 형성 후 36개월 지속 기간: 모든 J x 보유방식
+    events = {}
+    for Jx in JS:
+        for skx in (0, 1):
+            Dx = cohort(cache[("dec", Jx)], skx, EVENT_H)
+            evx = np.nanmean(Dx[:, :, 9] - Dx[:, :, 0], axis=0)
+            events[f"{Jx}_{skx}"] = [None if np.isnan(x) else round(float(x), 6) for x in evx]
+    print("  지속 기간 계산 완료")
 
     valid = [g for g in grid if g["train"] and g["train"]["n"] >= 24]
     best = max(valid, key=lambda g: g["train"]["mean"])
@@ -331,7 +343,8 @@ def main():
         if c in lastrow.index:
             lr = lastrow.loc[c]
             stock_info[c] = [lr["name"], None if pd.isna(r1m.get(c, np.nan)) else round(float(r1m[c]), 5),
-                             None if pd.isna(lr["mktcap"]) else float(lr["mktcap"])]
+                             None if pd.isna(lr["mktcap"]) else float(lr["mktcap"]),
+                             None if pd.isna(lr["close"]) else float(lr["close"])]
 
     # ---------- 업종 ----------
     sectors, themes_out = [], []
@@ -372,10 +385,11 @@ def main():
             return r[ok.reindex(r.index).fillna(False)]
 
         rJ = per(J, end_dates)
-        r1, r3, r6_, r12 = per(1), per(3), per(6), per(12)
+        r1, r3, r6_, r9, r12 = per(1), per(3), per(6), per(9), per(12)
         for n in rJ.sort_values(ascending=False).index:
             sectors.append({"name": n, "retJ": float(rJ[n]), "r1": r1.get(n), "r3": r3.get(n),
-                            "r6": r6_.get(n), "r12": r12.get(n), "custom": n.endswith("(직접 구성)")})
+                            "r6": r6_.get(n), "r9": r9.get(n), "r12": r12.get(n),
+                            "custom": n.endswith("(직접 구성)")})
 
     # ================= 전략 비교 (고정 파라미터, 조합 탐색 없음) =================
     print("전략 비교 계산 중…")
@@ -508,14 +522,16 @@ def main():
         strategies.append(res)
         print(f"  {name}: 롱숏 월 {res['spread']['all']['mean']:.4%}, t={res['spread']['all']['t']:.2f}")
 
-    # 기준: 원논문 모멘텀(선택 조합)
+    # 기준: 원논문 모멘텀 (원논문 대표 조합 6/6, 바로 보유로 고정)
+    S66 = cache[(6, 6, 0)]
+    f66 = next(i for i in range(T) if not np.isnan(S66[i]).any())
     base_long = np.full(T, np.nan); base_short = np.full(T, np.nan)
-    base_long[first:] = S[first:, 9]; base_short[first:] = S[first:, 0]
-    base = pack(base_long, base_short, first)
-    base.update({"id": "jt", "name": f"원논문 모멘텀 (J={J}, K={K})",
-                 "rule": f"지난 {J}개월 수익률 상위 10%를 사고 하위 10%를 판다. {K}개월 보유{' (1주 건너뛰기)' if skip else ''}.",
-                 "why": "이 대시보드의 출발점인 Jegadeesh & Titman(1993) 방식입니다. 32개 조합 중 학습 구간 1위를 쓴 것이라 다른 전략보다 유리한 조건입니다.",
-                 "hold": K, "side": "high", "deciles": dec_means})
+    base_long[f66:] = S66[f66:, 9]; base_short[f66:] = S66[f66:, 0]
+    base = pack(base_long, base_short, f66)
+    base.update({"id": "jt", "name": "원논문 모멘텀 (6/6)",
+                 "rule": "지난 6개월 수익률 상위 10%를 사고 하위 10%를 판다. 6개월 보유.",
+                 "why": "이 대시보드의 출발점인 Jegadeesh & Titman(1993)의 대표 조합입니다.",
+                 "hold": 6, "side": "high", "deciles": [float(np.nanmean(S66[f66:, d])) for d in range(10)]})
     strategies.insert(0, base)
     # 10분위별 동일가중 대비 초과수익 (우연인지 판단용)
     dec_stats = [stats(S[first:, d] - km_all[first:]) for d in range(10)]
@@ -543,7 +559,7 @@ def main():
     def pick_rows(series, asc, label, fmt):
         s = series[series.index.isin(alive)].dropna().sort_values(ascending=asc)
         out = []
-        for c in s.index[:TOP_N]:
+        for c in s.index[:max(TOP_N, len(s) // 10)]:      # 상위 10% 전체
             lr = lastrow2.loc[c]
             out.append({"code": c, "name": lr["name"], "val": float(s[c]), "r1m": float(r1m.get(c, np.nan)),
                         "close": float(lr["close"]) if pd.notna(lr["close"]) else None,
@@ -551,8 +567,7 @@ def main():
         return {"label": label, "fmt": fmt, "rows": out, "n": int(len(s))}
 
     picks = {}
-    picks["jt"] = {"label": f"{J}개월 수익률", "fmt": "pct", "n": current["n_universe"],
-                   "rows": [{**r, "val": r["ret"]} for r in current["top"]]}
+    picks["jt"] = pick_rows(window_ret(dago(6), latest), False, "6개월 수익률", "pct")
     picks["rev1"] = pick_rows(window_ret(dago(1), latest), True, "1개월 수익률", "pct")
     picks["rev36"] = pick_rows(window_ret(dago(36), latest), True, "3년 수익률", "pct")
     last252 = W.iloc[-252:]
@@ -576,7 +591,8 @@ def main():
         "backtest_start": ms[0] if ms else None, "backtest_end": months[-1] if months else None,
         "split_month": split_label, "split_year_end": SPLIT_YEAR_END,
         "best": {"J": J, "K": K, "skip": skip, "all": best["all"], "train": best["train"], "test": best["test"]},
-        "grid": grid, "series": series, "deciles": dec_means,
+        "grid": grid, "series": series, "deciles": dec_means, "months": months, "events": events,
+        "kospi_m": [None if np.isnan(x) else round(float(x), 6) for x in km_early],
         "event": {"mean": ev_mean.tolist(), "t": ev_t},
         "current": current, "sectors": sectors,
         "paper": {"spread_6_6": 0.0095, "best": "12/3 (1주 건너뛰기) 월 1.49%"},
