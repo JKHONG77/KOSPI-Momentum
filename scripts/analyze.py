@@ -45,6 +45,27 @@ NON_SECTOR = ["코스피", "KOSPI", "대형주", "중형주", "소형주", "200"
               "섹터", "ESG", "우선주"]
 
 
+def load_sector_map():
+    """저장소 맨 위나 config 폴더에 올린 KRX '업종분류 현황' CSV(종목코드·업종명 열)를 찾아 읽음"""
+    cands = sorted(ROOT.glob("*.csv")) + sorted((ROOT / "config").glob("*.csv"))
+    for p in cands:
+        for enc in ("utf-8-sig", "cp949", "euc-kr"):
+            try:
+                df = pd.read_csv(p, dtype=str, encoding=enc)
+            except Exception:
+                continue
+            df.columns = [str(c).strip() for c in df.columns]
+            if "업종명" in df.columns and "종목코드" in df.columns:
+                df["종목코드"] = df["종목코드"].str.strip().str.replace("A", "", regex=False).str.zfill(6)
+                return df, p.name
+    return None, None
+
+
+def norm_name(x):
+    import re
+    return re.sub(r"[\s·‧ㆍ.\-/]", "", str(x))
+
+
 def load(kind):
     frames = []
     for p in sorted((DAILY / kind).glob("*/*.csv.gz")):
@@ -348,6 +369,7 @@ def main():
 
     # ---------- 업종 ----------
     sectors, themes_out = [], []
+    smap_file = None
     if not idx.empty:
         ix = idx.dropna(subset=["fluc"]).copy()
         ix["name"] = ix["name"].str.strip()
@@ -390,6 +412,48 @@ def main():
             sectors.append({"name": n, "retJ": float(rJ[n]), "r1": r1.get(n), "r3": r3.get(n),
                             "r6": r6_.get(n), "r9": r9.get(n), "r12": r12.get(n),
                             "custom": n.endswith("(직접 구성)")})
+
+        # 업종별 구성 종목 (KRX 업종분류 현황 CSV가 저장소에 있을 때)
+        smap, smap_file = load_sector_map()
+        if smap is not None:
+            print(f"업종 구성 파일: {smap_file} ({len(smap)}종목)")
+            smap["_n"] = smap["업종명"].map(norm_name)
+            groups = {k: list(v) for k, v in smap.groupby("_n")["종목코드"]}
+        else:
+            print("업종 구성 파일 없음 -> 공식 업종은 구성 종목을 표시하지 않음")
+            groups = {}
+        theme_codes = {t["name"]: [m["code"] for m in t["members"]] for t in themes_out}
+
+        def add_info(c):
+            if c in stock_info or c not in lastrow.index:
+                return
+            lr = lastrow.loc[c]
+            stock_info[c] = [lr["name"], None if pd.isna(r1m.get(c, np.nan)) else round(float(r1m[c]), 5),
+                             None if pd.isna(lr["mktcap"]) else float(lr["mktcap"]),
+                             None if pd.isna(lr["close"]) else float(lr["close"])]
+
+        unmatched = []
+        for sec in sectors:
+            if sec["custom"]:
+                codes = theme_codes.get(sec["name"], [])
+            else:
+                key = norm_name(sec["name"])
+                codes = groups.get(key)
+                if codes is None:
+                    hits = [k for k in groups if k and (k in key or key in k)]
+                    codes = groups[hits[0]] if len(hits) == 1 else None
+                if codes is None:
+                    if groups:
+                        unmatched.append(sec["name"])
+                    sec["members"] = None
+                    continue
+            codes = [c for c in codes if c in lastrow.index]
+            for c in codes:
+                add_info(c)
+            codes.sort(key=lambda c: -(stock_info[c][2] or 0))
+            sec["members"] = codes
+        if unmatched:
+            print("업종 구성 파일에서 못 찾은 업종:", ", ".join(unmatched))
 
     # ================= 전략 비교 (고정 파라미터, 조합 탐색 없음) =================
     print("전략 비교 계산 중…")
@@ -598,6 +662,7 @@ def main():
         "paper": {"spread_6_6": 0.0095, "best": "12/3 (1주 건너뛰기) 월 1.49%"},
         "strategies": strategies, "decile_stats": dec_stats, "n_excluded_days": n_excluded,
         "cur_rank": cur_rank, "stock_info": stock_info, "themes": themes_out,
+        "sector_map_file": smap_file if len(sectors) else None,
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(clean(out), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
