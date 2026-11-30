@@ -26,8 +26,8 @@ except Exception:
 ROOT = Path(__file__).resolve().parents[1]
 DAILY = ROOT / "data" / "daily"
 OUT = ROOT / "data" / "out" / "data.json"     # 평문 결과 (저장소에 올라가지 않음)
-JS = [3, 6, 9, 12]
-KS = [3, 6, 9, 12]
+JS = [1, 3, 6, 9, 12]
+KS = [1, 3, 6, 9, 12]
 SPLIT_YEAR_END = 2019          # 학습: ~2019년, 검증: 2020년~
 EVENT_H = 36
 TOP_N = 10
