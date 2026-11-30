@@ -124,6 +124,16 @@ svg text{fill:var(--text2);font-size:11px;font-family:inherit}
 .mhead h2{margin:0;font-size:16px}
 .mhead button{border:0;background:transparent;color:var(--text2);font-size:24px;cursor:pointer;line-height:1}
 .full tbody tr{cursor:pointer}
+.nav{position:sticky;top:0;z-index:8;background:var(--head);display:flex;gap:2px;padding:0 24px;overflow-x:auto}
+.nav button{border:0;background:transparent;color:var(--headmuted);font:inherit;font-size:14px;padding:11px 16px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+.nav button.on{color:var(--headtext);border-bottom-color:var(--red);font-weight:600}
+.nav button:hover{color:var(--headtext)}
+.tabpane{display:none}
+.tabpane.on{display:block}
+.selbar{top:46px}
+.golink{color:var(--text2)}
+#home-heat0 td,#home-heat1 td{cursor:pointer}
+#tbl-sector tr td:first-child{cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
 </style>
 </head>
 <body>
@@ -135,6 +145,9 @@ svg text{fill:var(--text2);font-size:11px;font-family:inherit}
   <div class="meta" id="asof">불러오는 중…</div>
 </div>
 
+<nav class="nav" id="nav" style="display:none">
+  <button data-t="home">홈</button><button data-t="combo">조합별 분석</button><button data-t="strat">전략 비교</button><button data-t="sector">업종 모멘텀</button><button data-t="gloss">용어·주석</button>
+</nav>
 <div class="page">
 <div class="card warn" id="err"></div>
 
@@ -150,7 +163,62 @@ svg text{fill:var(--text2);font-size:11px;font-family:inherit}
 </section>
 
 <div id="main" style="display:none">
+  <div class="tabpane" id="pane-home">
+  <!-- 결론 -->
+  <section class="card">
+    <div class="eyebrow">한눈에 보는 결론 · 50개 조합 전체</div>
+    <div class="verdict"><span class="badge" id="badge"></span></div>
+    <div class="headline" id="headline"></div>
+    <ul class="points" id="points"></ul>
+    <div class="kpis" id="home-kpis"></div>
+  </section>
 
+
+  <div class="row c2">
+    <section class="card">
+      <div class="eyebrow">50개 조합 · 바로 보유</div>
+      <h2>월평균 승자−패자 수익률 (전체 기간)</h2>
+      <p class="sub">칸을 누르면 “조합별 분석” 탭에서 그 조합을 자세히 볼 수 있습니다. 빨간색은 수익, 파란색은 손실, 작은 숫자는 t값입니다.</p>
+      <table class="heat" id="home-heat0"></table>
+    </section>
+    <section class="card">
+      <div class="eyebrow">50개 조합 · 1주 건너뛰고 보유</div>
+      <h2>월평균 승자−패자 수익률 (전체 기간)</h2>
+      <p class="sub">원논문은 두 방식을 모두 계산했습니다. 두 표의 색이 비슷하면 보유 방식은 결과에 큰 영향이 없다는 뜻입니다.</p>
+      <table class="heat" id="home-heat1"></table>
+    </section>
+  </div>
+
+  <div class="row c2">
+    <section class="card">
+      <div class="eyebrow">다른 전략</div>
+      <h2>전략 비교 요약</h2>
+      <p class="sub">설정을 고정한 5개 전략을, 공매도 없이 사는 쪽만 샀을 때의 검증 구간(2020년~) 코스피 대비 성적으로 비교했습니다.</p>
+      <table id="home-strat"></table>
+      <p class="sub" style="margin-top:10px"><a href="#strat" class="golink">전략 비교 탭에서 자세히 보기 →</a></p>
+    </section>
+    <section class="card">
+      <div class="eyebrow">지금 시장</div>
+      <h2>업종 흐름</h2>
+      <p class="sub" id="home-sec-sub"></p>
+      <table id="home-sec"></table>
+      <p class="sub" style="margin-top:10px"><a href="#sector" class="golink">업종 모멘텀 탭에서 자세히 보기 →</a></p>
+    </section>
+  </div>
+
+  <section class="card row" style="display:block">
+    <div class="eyebrow">보는 법</div>
+    <h2>이 대시보드 사용법</h2>
+    <ol class="notes">
+      <li><b>홈</b>: 50개 조합 전체와 다른 전략들을 합쳐서 “코스피에서 모멘텀이 통했나”를 요약합니다.</li>
+      <li><b>조합별 분석</b>: J(과거 몇 개월로 고를지), K(몇 개월 보유할지), 보유 방식을 직접 고르면 그 조합의 백테스트, 지금 상위·하위 종목, 10분위, 지속 기간이 나옵니다.</li>
+      <li><b>전략 비교</b>: 반전, 저변동성, 52주 신고가, 대형주 모멘텀을 같은 기준으로 비교하고, 각 전략이 지금 사는 종목을 보여줍니다.</li>
+      <li><b>업종 모멘텀</b>: 업종지수를 기간별로 줄 세우고, 업종 이름을 누르면 구성 종목이 뜹니다.</li>
+      <li><b>용어·주석</b>: 숫자의 뜻과 계산 방법, 한계를 정리했습니다.</li>
+    </ol>
+  </section>
+  </div>
+  <div class="tabpane" id="pane-combo">
   <div class="selbar">
     <span class="sl">조합 선택</span>
     <div class="tabs" id="g-J"></div><div class="tabs" id="g-K"></div><div class="tabs" id="g-S"></div>
@@ -161,40 +229,11 @@ svg text{fill:var(--text2);font-size:11px;font-family:inherit}
     <p class="sub" id="pick-msg" style="margin:6px 0 0">세 가지를 모두 고르면 그 조합의 백테스트 결과와 현재 종목이 아래에 나옵니다.</p>
   </section>
   <div id="below" style="display:none">
-
-  <!-- 결론 -->
   <section class="card">
-    <div class="eyebrow">백테스트 결론 · 50개 조합 전체</div>
-    <div class="verdict"><span class="badge" id="badge"></span></div>
-    <div class="headline" id="headline"></div>
-    <ul class="points" id="points"></ul>
-    <div class="strategy" id="sel-name"></div>
+    <div class="eyebrow">선택 조합 요약 <span class="selmark">선택 조합</span></div>
+    <div class="strategy" id="sel-name" style="margin-top:4px"></div>
     <div class="kpis" id="kpis"></div>
   </section>
-
-  <!-- 전략 비교 -->
-  <section class="card row" style="display:block">
-    <div class="eyebrow">전략 비교 <span class="selmark">첫 줄은 선택 조합</span></div>
-    <h2>다른 전략들은 코스피에서 통했나</h2>
-    <p class="sub">원논문 모멘텀(맨 위 조합 선택을 따름)과 근거 있는 전략 5개를 코스피 지수와 같은 기준으로 비교했습니다. 다른 5개 전략의 설정은 처음부터 고정했습니다. 줄을 누르면 아래 차트와 종목이 그 전략으로 바뀝니다.</p>
-    <ul class="points" id="cmp-points" style="margin-bottom:14px"></ul>
-    <div class="scroll" style="max-height:none"><table class="cmp" id="cmp"></table></div>
-    <div class="row c21" style="margin-top:16px">
-      <div>
-        <h2 id="cmp-title" style="font-size:15px"></h2>
-        <p class="sub" id="cmp-rule"></p>
-        <div class="legend" id="cmp-legend"></div>
-        <div id="ch-cmp"></div>
-        <div class="explain" id="cmp-explain"></div>
-      </div>
-      <div>
-        <h2 style="font-size:15px">이 전략이 지금 사는 종목</h2>
-        <p class="sub" id="cmp-pick-sub"></p>
-        <div class="scroll10"><table id="cmp-picks"></table></div>
-      </div>
-    </div>
-  </section>
-
   <!-- 현재 종목 -->
   <div class="row c2">
     <section class="card">
@@ -266,9 +305,37 @@ svg text{fill:var(--text2);font-size:11px;font-family:inherit}
     </section>
   </div>
 
+  </div>
+  </div>
+  <div class="tabpane" id="pane-strat">
+  <!-- 전략 비교 -->
+  <section class="card" style="display:block">
+    <div class="eyebrow">전략 비교 <span class="selmark">첫 줄은 선택 조합</span></div>
+    <h2>다른 전략들은 코스피에서 통했나</h2>
+    <p class="sub">원논문 모멘텀(“조합별 분석” 탭에서 고른 조합 · 고르지 않았으면 표시 안 함)과 근거 있는 전략 5개를 코스피 지수와 같은 기준으로 비교했습니다. 다른 5개 전략의 설정은 처음부터 고정했습니다. 줄을 누르면 아래 차트와 종목이 그 전략으로 바뀝니다.</p>
+    <ul class="points" id="cmp-points" style="margin-bottom:14px"></ul>
+    <div class="scroll" style="max-height:none"><table class="cmp" id="cmp"></table></div>
+    <div class="row c21" style="margin-top:16px">
+      <div>
+        <h2 id="cmp-title" style="font-size:15px"></h2>
+        <p class="sub" id="cmp-rule"></p>
+        <div class="legend" id="cmp-legend"></div>
+        <div id="ch-cmp"></div>
+        <div class="explain" id="cmp-explain"></div>
+      </div>
+      <div>
+        <h2 style="font-size:15px">이 전략이 지금 사는 종목</h2>
+        <p class="sub" id="cmp-pick-sub"></p>
+        <div class="scroll10"><table id="cmp-picks"></table></div>
+      </div>
+    </div>
+  </section>
+
+  </div>
+  <div class="tabpane" id="pane-sector">
   <!-- 업종 -->
-  <section class="card row" style="display:block">
-    <div class="eyebrow">현재 · 업종 <span class="selmark">기간 = 선택한 J</span></div>
+  <section class="card" style="display:block">
+    <div class="eyebrow">현재 · 업종</div>
     <h2>업종 모멘텀</h2>
     <p class="sub" id="sec-sub"></p>
     <div class="tabs" id="sec-per"></div>
@@ -279,14 +346,16 @@ svg text{fill:var(--text2);font-size:11px;font-family:inherit}
     <div class="explain" id="sec-explain"></div>
   </section>
 
-  <section class="card row" style="display:block">
+  </div>
+  <div class="tabpane" id="pane-gloss">
+  <section class="card" style="display:block;margin-bottom:16px">
     <div class="eyebrow">읽는 법</div>
     <h2>용어 설명</h2>
     <p class="sub">숫자마다 무엇을 뜻하고 어떻게 해석하는지 정리했습니다.</p>
     <div class="gloss" id="gloss"></div>
   </section>
 
-  <section class="card row" style="display:block">
+  <section class="card" style="display:block;margin-bottom:16px">
     <div class="eyebrow">주석</div>
     <h2>계산 방법과 한계</h2>
     <ol class="notes" id="notes"></ol>
@@ -306,7 +375,9 @@ const fx = (x,d=2) => x==null||isNaN(x) ? '–' : x.toFixed(d);
 const cls = x => x==null||Math.abs(x)<5e-5 ? '' : (x>0 ? 'up' : 'dn');
 const ymLabel = ym => ym ? ym.slice(0,4) + '.' + ym.slice(4,6) : '';
 const dLabel = d => d.slice(0,4)+'.'+d.slice(4,6)+'.'+d.slice(6,8);
-const fmtCap = v => v==null ? '–' : v>=1e12 ? (v/1e12).toFixed(1)+'조원' : Math.round(v/1e8).toLocaleString()+'억원';
+const fmtCap = v => { if(v==null||isNaN(v)) return '–'; const e=Math.round(v/1e8); if(e<1) return '1억원 미만';
+  const jo=Math.floor(e/10000), r=e%10000;
+  return jo ? (r ? `${jo.toLocaleString()}조 ${r.toLocaleString()}억원` : `${jo.toLocaleString()}조원`) : `${r.toLocaleString()}억원`; };
 const won = v => (v>=10?v.toFixed(0):v.toFixed(2))+'원';
 const tip = $('#tip');
 function showTip(e, html){ tip.innerHTML = html; tip.style.display='block';
@@ -424,11 +495,53 @@ function renderTabs(){
   const miss=[gJ==null?'J':null,gK==null?'K':null,gS==null?'보유 방식':null].filter(Boolean);
   $('#pick-msg').textContent = miss.length ? `아직 고르지 않은 것: ${miss.join(', ')}` : '';
 }
-function renderAll(){
-  $('#pick-first').style.display='none'; $('#below').style.display='block';
-  renderVerdict(); renderStrategies(); renderSelected(); renderSectors(); renderStatic();
+let curTab='home';
+function renderCombo(){ renderTabs(); if(!ready()) return;
+  $('#pick-first').style.display='none'; $('#below').style.display='block'; renderSelected(); }
+function renderTab(){ ({home:renderHome, combo:renderCombo, strat:renderStrategies, sector:renderSectors, gloss:renderStatic}[curTab]||renderHome)(); }
+function showTab(t){ curTab=t; document.querySelectorAll('.tabpane').forEach(p=>p.classList.toggle('on',p.id==='pane-'+t));
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  try{ history.replaceState(null,'','#'+t); }catch(e){}
+  window.scrollTo(0,0); renderTab(); }
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.t));
+document.querySelectorAll('.golink').forEach(a=>a.onclick=e=>{ e.preventDefault(); showTab(a.getAttribute('href').slice(1)); });
+function setCombo(J,K,S){ if(J!=null){ gJ=J; secP=J; } if(K!=null) gK=K; if(S!=null) gS=S; renderCombo(); }
+
+/* ---------- 홈 ---------- */
+function heatTable(sel, skip, onPick){
+  const g=D.grid.filter(x=>x.skip===skip), vals=g.map(x=>x.all?.mean).filter(v=>v!=null);
+  const mx=Math.max(1e-6,...vals.map(Math.abs)), pos=css('--pos'), neg=css('--neg'), mid=css('--mid'), JK=[1,3,6,9,12];
+  let h='<tr><th></th>'+JK.map(k=>`<th>K=${k}</th>`).join('')+'</tr>';
+  JK.forEach(J=>{ h+=`<tr><th>J=${J}</th>`; JK.forEach(K=>{ const c=g.find(x=>x.J===J&&x.K===K), s=c&&c.all, v=s?s.mean:null, t=Math.min(1,Math.abs(v||0)/mx);
+    h+=`<td style="background:${v==null?mid:mix(mid,v>=0?pos:neg,t*0.9)};color:${t>0.55?'#fff':'var(--text)'}" data-j="${J}" data-k="${K}">${pct(v,2)}<span class="t">t=${s&&s.t!=null?s.t.toFixed(1):'–'}</span></td>`; }); h+='</tr>'; });
+  $(sel).innerHTML=h;
+  $(sel).querySelectorAll('td').forEach(td=>td.onclick=()=>onPick(+td.dataset.j,+td.dataset.k));
 }
-function setCombo(J,K,S){ if(J!=null){ gJ=J; secP=J; } if(K!=null) gK=K; if(S!=null) gS=S; renderTabs(); if(ready()) renderAll(); }
+function renderHome(){
+  renderVerdict();
+  const G=D.grid, all=G.map(g=>g.all?.mean).filter(v=>v!=null), avg=all.reduce((a,b)=>a+b,0)/all.length;
+  const best=[...G].sort((a,b)=>b.all.mean-a.all.mean)[0], worst=[...G].sort((a,b)=>a.all.mean-b.all.mean)[0];
+  const tePos=G.filter(g=>g.test&&g.test.mean>0).length;
+  const k=(l,v,s,isPct=true)=>`<div class="kpi"><div class="l">${l}</div><div class="v ${isPct&&typeof v==='number'?cls(v):''}">${typeof v==='number'?(isPct?pct(v,2):v):v}</div><div class="s">${s}</div></div>`;
+  $('#home-kpis').innerHTML=k('50개 조합 평균',avg,'월평균 승자−패자')+
+    k('가장 좋았던 조합',best.all.mean,`J=${best.J}, K=${best.K} · ${skipName(best.skip)} · t=${fx(best.all.t)}`)+
+    k('가장 나빴던 조합',worst.all.mean,`J=${worst.J}, K=${worst.K} · ${skipName(worst.skip)} · t=${fx(worst.all.t)}`)+
+    k('검증 구간 플러스',`${tePos}/${G.length}`,'2020년 이후 승자−패자가 플러스인 조합 수',false)+
+    k('의미 있는 조합',`${G.filter(g=>g.all&&g.all.t!=null&&Math.abs(g.all.t)>=2).length}/${G.length}`,'전체 기간 |t| ≥ 2',false);
+  const pick=s=>(J,K)=>{ gJ=J; gK=K; gS=s; secP=J; showTab('combo'); };
+  heatTable('#home-heat0',0,pick(0)); heatTable('#home-heat1',1,pick(1));
+  const L=(D.strategies||[]).filter(x=>x.id!=='jt');
+  let h='<tr><th class="l">전략</th><th>코스피 대비(검증)</th><th>t</th><th>판정</th></tr>';
+  L.forEach(s=>{ const [t,c]=verdictOf(s); h+=`<tr><td class="l">${s.name}</td><td class="${cls(s.excess.test?.mean)}">${pct(s.excess.test?.mean,2)}</td><td>${fx(s.excess.test?.t)}</td><td><span class="vb"><span class="dot" style="background:${c}"></span>${t}</span></td></tr>`; });
+  $('#home-strat').innerHTML=h;
+  if(D.sectors&&D.sectors.length){
+    const S3=[...D.sectors].filter(s=>s.r3!=null).sort((a,b)=>b.r3-a.r3), n=Math.min(3,Math.floor(S3.length/2));
+    $('#home-sec-sub').textContent=`최근 3개월 수익률 기준 강한 업종 ${n}개와 약한 업종 ${n}개입니다(${dLabel(D.data_end)} 기준).`;
+    let t='<tr><th class="l">업종</th><th>3개월</th><th>12개월</th></tr>';
+    S3.slice(0,n).concat(S3.slice(-n)).forEach((s,i)=>{ t+=`<tr${i===n?' style="border-top:2px solid var(--border)"':''}><td class="l">${s.name}</td><td class="${cls(s.r3)}">${pct(s.r3,1)}</td><td class="${cls(s.r12)}">${pct(s.r12,1)}</td></tr>`; });
+    $('#home-sec').innerHTML=t;
+  }
+}
 
 /* ---------- 결론 (32개 전체 + 선택 조합) ---------- */
 function renderVerdict(){
@@ -445,7 +558,7 @@ function renderVerdict(){
   const pts=[
     `${grid.length}개 조합 중 전체 기간(${P.all}) 승자−패자 수익이 플러스인 조합은 <b>${allPos}개</b>, 통계적으로 의미 있는(t≥2) 조합은 <b>${allSig}개</b>입니다.`,
     `학습 구간(${P.train})에 플러스였던 조합은 <b>${trPos}개</b>, 검증 구간(${P.test})에 플러스였던 조합은 <b>${tePos}개</b>(의미 있는 것 ${teSig}개)입니다.`,
-    `학습 구간 1위는 J=${bestTr.J}, K=${bestTr.K}(${skipName(bestTr.skip)}, 월 ${pct(bestTr.train.mean,2)})였지만, 조합 간 차이가 작아 데이터가 조금만 바뀌어도 1위가 바뀝니다. 그래서 1위를 자동으로 고르지 않고, <b>위에서 고른 조합</b>의 결과를 보여줍니다.`];
+    `학습 구간 1위는 J=${bestTr.J}, K=${bestTr.K}(${skipName(bestTr.skip)}, 월 ${pct(bestTr.train.mean,2)})였지만, 조합 간 차이가 작아 데이터가 조금만 바뀌어도 1위가 바뀝니다. 그래서 1위를 자동으로 고르지 않고, <b>“조합별 분석” 탭에서 직접 고른 조합</b>의 결과를 보여줍니다.`];
   $('#points').innerHTML=pts.map(p=>`<li>${p}</li>`).join('');
 }
 function renderSelKpis(){
@@ -590,24 +703,28 @@ function renderSectors(){
   $('#sec-sub').textContent=`코스피 업종지수를 최근 ${secP}개월 수익률 순으로 정렬했습니다(${dLabel(D.data_end)} 기준). 맨 위에서 J를 바꾸면 같은 기간으로 따라 바뀌고, 아래 버튼으로 따로 바꿀 수도 있습니다.`;
   const cols=[['r1','1개월'],['r3','3개월'],['r6','6개월'],['r9','9개월'],['r12','12개월']];
   let h=`<tr><th class="l">업종</th>${cols.map(([c,n])=>`<th class="${c===key?'selp':''}">${n}</th>`).join('')}</tr>`;
-  L.forEach((s,i)=>{ h+=`<tr class="${s.custom?'custom':''}" data-i="${i}"><td class="l">${s.name}${s.custom?' ▸':''}</td>${cols.map(([c])=>`<td class="${cls(s[c])} ${c===key?'selp':''}">${pct(s[c],1)}</td>`).join('')}</tr>`; });
+  L.forEach((s,i)=>{ h+=`<tr class="${s.custom?'custom':''}" data-i="${i}"><td class="l">${s.name} ▸</td>${cols.map(([c])=>`<td class="${cls(s[c])} ${c===key?'selp':''}">${pct(s[c],1)}</td>`).join('')}</tr>`; });
   const tbl=$('#tbl-sector'); tbl.innerHTML=h;
-  tbl.querySelectorAll('tr.custom').forEach(tr=>tr.onclick=()=>openTheme(L[+tr.dataset.i].name));
+  tbl.querySelectorAll('tr[data-i]').forEach(tr=>tr.onclick=()=>openSector(L[+tr.dataset.i]));
   const hostTop=tbl.getBoundingClientRect().top, rows=[...tbl.rows].slice(1);
   const tops=rows.map(r=>r.getBoundingClientRect().top-hostTop), rh=rows.length?rows[0].getBoundingClientRect().height:24;
   hbar($('#ch-sector'),L.map(s=>({name:s.name,v:s[key]})),v=>pct(v,1),tops,rh,tbl.getBoundingClientRect().height);
   const nn=Math.min(3,Math.floor(L.length/2));
   $('#sec-explain').innerHTML=`<p>최근 ${secP}개월 가장 강했던 업종은 <b>${L.slice(0,nn).map(s=>s.name).join(', ')}</b>, 가장 약했던 업종은 <b>${L.slice(-nn).reverse().map(s=>s.name).join(', ')}</b>입니다.</p>
-    <p>업종은 KRX 공식 코스피 업종지수 기준입니다. <b>“(직접 구성)”</b>이 붙은 줄은 공식 업종지수가 없는 테마를 종목을 골라 직접 만든 것이고, <b>이름을 누르면 구성 종목</b>이 뜹니다.</p>`;
+    <p>업종은 KRX 공식 코스피 업종지수 기준입니다. <b>“(직접 구성)”</b>이 붙은 줄은 공식 업종지수가 없는 테마를 종목을 골라 직접 만든 것입니다. <b>업종 이름을 누르면 구성 종목</b>이 뜹니다.${D.sector_map_file?'':' (공식 업종의 구성 종목은 KRX 업종분류 파일을 저장소에 올리면 표시됩니다.)'}</p>`;
 }
-function openTheme(name){
-  const t=(D.themes||[]).find(x=>x.name===name); if(!t) return;
+function openSector(sec){
   const CRs=[3,6,9,12].map(j=>{ const m={}; ((D.cur_rank||{})[`${j}_0`]?.rows||[]).forEach(r=>m[r[0]]=r[1]); return m; });
-  $('#m-title').textContent=`${t.name} 구성 종목`;
-  $('#m-sub').textContent=`현재 상장 ${t.members.length}종목 · 시가총액 큰 순 · 코스피 종목만 포함(코스닥 화장품주 제외) · 과거 상장폐지·이름 변경 포함 ${t.n_hist}종목으로 지수를 계산했습니다.`;
-  let h=`<thead><tr><th class="l">종목</th><th>1개월</th><th>3개월</th><th>6개월</th><th>9개월</th><th>12개월</th><th>시가총액</th></tr></thead><tbody>`;
-  t.members.forEach(r=>{ const rs=CRs.map(m=>m[r.code]); h+=`<tr><td class="l">${r.name}<span class="code">${r.code}</span></td><td class="${cls(r.r1m)}">${pct(r.r1m,1)}</td>${rs.map(v=>`<td class="${cls(v)}">${pct(v,1)}</td>`).join('')}<td>${fmtCap(r.mktcap)}</td></tr>`; });
-  $('#m-tbl').innerHTML=h+'</tbody>'; $('#modal').classList.add('on');
+  const info=D.stock_info||{}, th=(D.themes||[]).find(x=>x.name===sec.name);
+  $('#m-title').textContent=`${sec.name} 구성 종목`;
+  if(!sec.members){
+    $('#m-sub').innerHTML='이 업종의 구성 종목 정보가 아직 없습니다. KRX 정보데이터시스템의 <b>업종분류 현황</b>(코스피) CSV를 받아 GitHub 저장소 맨 위에 올리면, 다음 실행부터 표시됩니다.';
+    $('#m-tbl').innerHTML=''; $('#modal').classList.add('on'); return; }
+  $('#m-sub').textContent=`현재 상장 ${sec.members.length}종목 · 시가총액 큰 순`+(th?` · 코스피 종목만 포함 · 과거 상장폐지·이름 변경 포함 ${th.n_hist}종목으로 지수를 계산했습니다.`:' · KRX 업종분류 기준(현재 시점)');
+  let h=`<thead><tr><th class="l">#</th><th class="l">종목</th><th>1개월</th><th>3개월</th><th>6개월</th><th>9개월</th><th>12개월</th><th>시가총액</th></tr></thead><tbody>`;
+  sec.members.forEach((c,i)=>{ const f=info[c]||[c,null,null,null], rs=CRs.map(m=>m[c]);
+    h+=`<tr><td class="l">${i+1}</td><td class="l">${f[0]}<span class="code">${c}</span></td><td class="${cls(f[1])}">${pct(f[1],1)}</td>${rs.map(v=>`<td class="${cls(v)}">${pct(v,1)}</td>`).join('')}<td>${fmtCap(f[2])}</td></tr>`; });
+  $('#m-tbl').innerHTML=h+'</tbody>'; $('#m-tbl').parentElement.scrollTop=0; $('#modal').classList.add('on');
 }
 $('#m-close').onclick=()=>$('#modal').classList.remove('on');
 $('#modal').onclick=e=>{ if(e.target.id==='modal') $('#modal').classList.remove('on'); };
@@ -633,7 +750,7 @@ function jtFromSel(){
     series:{months:ms,long:W,short:Lo,kospi:km}, picks};
 }
 function renderStrategies(){
-  const base=(D.strategies||[]).filter(x=>x.id!=='jt'), jt=jtFromSel();
+  const base=(D.strategies||[]).filter(x=>x.id!=='jt'), jt=ready()?jtFromSel():null;
   const L=jt?[jt,...base]:(D.strategies||[]); if(!L.length) return; const P=periods();
   const vb=s=>{ const [t,c]=verdictOf(s); return `<span class="vb"><span class="dot" style="background:${c}"></span>${t}</span>`; };
   const pc=(x,d=2)=>`<span class="${cls(x)}">${pct(x,d)}</span>`;
@@ -723,10 +840,11 @@ function renderStatic(){
 
 function render(){
   $('#asof').innerHTML=`데이터 <b>${dLabel(D.data_start)} ~ ${dLabel(D.data_end)}</b><br>업데이트 ${D.generated_at}`;
-  renderTabs(); if(ready()) renderAll();
+  $('#nav').style.display='flex';
+  const h=(location.hash||'').slice(1); showTab(['home','combo','strat','sector','gloss'].includes(h)?h:'home');
 }
-let rt; addEventListener('resize',()=>{ clearTimeout(rt); rt=setTimeout(()=>D&&render(),150); });
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>D&&render());
+let rt; addEventListener('resize',()=>{ clearTimeout(rt); rt=setTimeout(()=>D&&renderTab(),150); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>D&&renderTab());
 
 const b64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
 async function decrypt(enc, pw){
